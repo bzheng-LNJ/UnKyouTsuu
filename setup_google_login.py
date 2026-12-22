@@ -1,32 +1,26 @@
 # -*- coding: utf-8 -*-
 """
-一次性 Google 登入工具
-======================
-只需要在自己電腦上執行「一次」，用店裡的 Gmail 帳號登入、同意授權，
-就會產生 token.json，之後 web app 就能一直用它連線 Google 試算表跟
-雲端硬碟，不需要任何人再登入。
+UnKyouTsuu 的 Google 登入工具（只需要在自己電腦上執行一次）
+==========================================================
+產生「UnKyouTsuu 專用」的 Google 登入權杖，並直接印出可以貼進 Streamlit Secrets 的內容。
 
-這次多要求了雲端硬碟（Drive）的權限：因為公司正式的マスタ登録檔案本質上
-是 Excel(.xlsx) 檔案，不是純血的 Google 試算表格式，Sheets API 沒辦法
-對它讀寫，需要改用 Drive API（詳見 master_xlsx.py）。如果你之前已經
-執行過一次舊版（只有 Sheets 權限）的登入，需要重新執行一次這支程式，
-產生新的 token.json 換掉舊的，才會有 Drive 權限。
+這個 app 用自己的 OAuth 用戶端，跟舊的進貨自動化、查詢系統、分類 app 的 token 互不影響。
+權限只要求 Google 試算表（進貨、查詢系統、分類 app 用到的都只有試算表）。
 
 前置作業：
-  1. 到 Google Cloud Console 建立 OAuth 用戶端（類型選「桌面應用程式」），
-     下載設定檔，改名成 oauth_client.json，放在跟這支程式同一個資料夾。
-     （如果你舊版桌面程式已經有這個檔案，直接拿來用即可，不用重新申請）
-  2. 確認這個 OAuth 用戶端的「發布狀態」是「正式版(In production)」，
-     這樣產生的登入才會長期有效（詳見 README.md）。
+  1. 在 Google Cloud Console 建立 OAuth 用戶端（類型選「桌面應用程式」），名稱例如 UnKyouTsuu，
+     下載 JSON 設定檔，改名成 oauth_client.json，跟這支程式放在同一個資料夾。
+  2. 安裝套件（裝過就不用）：pip install gspread
 
 執行方式：
     python setup_google_login.py
 
-執行後會跳出瀏覽器，用店裡要操作試算表的 Gmail 帳號登入、同意授權即可。
-看到「Google 尚未驗證這個應用程式」的警告畫面是正常的（因為這是你們自己
-的內部工具，沒有送 Google 審核），選擇「進階」→「繼續前往(不安全)」即可。
+會跳出瀏覽器，用平常操作這些試算表的 Google 帳號登入、同意授權即可。
+完成後畫面會印出一段 [google_oauth_token]，整段複製貼到 Streamlit 的 Secrets 最下面。
+⚠️ 這段內容等同於帳號權限，不要貼到聊天、信件或任何公開的地方。
 """
 
+import json
 import os
 import sys
 
@@ -34,25 +28,41 @@ import gspread
 
 OAUTH_CLIENT_FILE = "oauth_client.json"
 TOKEN_FILE = "token.json"
+SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
+
+
+def toml_block(info: dict) -> str:
+    lines = ["[google_oauth_token]"]
+    for key in ("token", "refresh_token", "token_uri", "client_id", "client_secret", "expiry"):
+        if info.get(key):
+            lines.append(f"{key} = {json.dumps(str(info[key]), ensure_ascii=False)}")
+    lines.append(f"scopes = {json.dumps(info.get('scopes') or SCOPES)}")
+    return "\n".join(lines)
 
 
 def main():
     if not os.path.exists(OAUTH_CLIENT_FILE):
-        print(f"找不到 {OAUTH_CLIENT_FILE}，請先依照本檔案開頭的說明申請並放好這個檔案。")
+        print(f"找不到 {OAUTH_CLIENT_FILE}，請先依照本檔案開頭的說明下載並放好這個檔案。")
+        sys.exit(1)
+    if os.path.exists(TOKEN_FILE):
+        os.remove(TOKEN_FILE)          # 一定重新登入，產生這個 app 專用的新 token
+
+    print("即將跳出瀏覽器，請用操作試算表的 Google 帳號登入並同意授權...")
+    gspread.oauth(scopes=SCOPES, credentials_filename=OAUTH_CLIENT_FILE,
+                  authorized_user_filename=TOKEN_FILE)
+
+    with open(TOKEN_FILE, encoding="utf-8") as f:
+        info = json.load(f)
+    if not info.get("refresh_token"):
+        print("⚠️ 這次登入沒有拿到 refresh_token，部署後會很快失效。"
+              "請到 https://myaccount.google.com/permissions 移除這個應用程式的授權，再執行一次。")
         sys.exit(1)
 
-    print("即將跳出瀏覽器，請用店裡要操作試算表的 Gmail 帳號登入並同意授權...")
-    gspread.oauth(
-        scopes=[
-            "https://www.googleapis.com/auth/spreadsheets",
-            "https://www.googleapis.com/auth/drive",
-        ],
-        credentials_filename=OAUTH_CLIENT_FILE,
-        authorized_user_filename=TOKEN_FILE,
-    )
-    print(f"\n✅ 登入成功！已產生 {TOKEN_FILE}。")
-    print("本機測試：這個檔案留在原地即可，app.py 會自動讀取。")
-    print("部署到雲端：請打開這個檔案，把裡面的內容依 README.md 的格式貼進 Streamlit 的 Secrets 設定。")
+    print("\n✅ 登入成功！把下面兩條線之間的內容整段貼到 Streamlit Secrets 的最下面：\n")
+    print("-" * 60)
+    print(toml_block(info))
+    print("-" * 60)
+    print(f"\n（同樣的內容也存在 {TOKEN_FILE}，請自己保管好，不要上傳到 GitHub。）")
 
 
 if __name__ == "__main__":
