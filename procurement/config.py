@@ -103,8 +103,8 @@ RETURN_SPREADSHEET_ID = "請填入（ID 放在 Secrets 的 [procurement_sheets]�
 #   master_book  = "仮中マ 書籍表的 ID"
 #   master_other = "仮中マ 非書籍表的 ID"
 #   returns      = "退貨試算表的 ID"
-#   [procurement_sheets.statements.南港店]
-#   聯合 = "南港店-聯合 對帳單的 ID"
+#   [procurement_sheets.statements."南港店"]
+#   "聯合" = "南港店-聯合 對帳單的 ID"
 #   ...
 
 

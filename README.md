@@ -49,11 +49,11 @@ scopes = ["https://www.googleapis.com/auth/spreadsheets"]
 master_book  = "仮中マ 書籍表複本的 ID"
 master_other = "仮中マ 非書籍表複本的 ID"
 returns      = "退貨試算表複本的 ID"
-[procurement_sheets.statements.南港店]
-聯合 = "複本 ID"
-楨德 = "複本 ID"
-大和 = "複本 ID"
-鴻緯 = "複本 ID"
+[procurement_sheets.statements."南港店"]
+"聯合" = "複本 ID"
+"楨德" = "複本 ID"
+"大和" = "複本 ID"
+"鴻緯" = "複本 ID"
 
 # ---- 進貨 → 查詢系統同步：指到「這個 repo」----
 [catalog_db]
@@ -69,7 +69,7 @@ token  = "github_pat_…"     # 可以跟上面同一個
 branch = "main"
 
 [editors]
-小鄭 = "登錄密碼"
+"小鄭" = "登錄密碼"
 
 # ---- 查詢系統：附加到マスタ登録表的複本 ----
 [master_sheet.book]
